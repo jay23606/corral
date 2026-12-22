@@ -564,6 +564,26 @@ async def test_cancel_asks_only_when_something_changed(app, cfg_path):
     assert cfg_path.read_text() == before
 
 
+async def test_a_second_escape_while_the_discard_question_is_up_asks_nothing_more(app, cfg_path):
+    before = cfg_path.read_text()
+    async with app.run_test(size=(160, 50)) as pilot:
+        s = await open_settings(pilot, app)
+        await show_tab(pilot, s, "tab-utility")
+        await pilot.click("#util-enabled")
+        assert s.query_one("#util-enabled", Switch).value is False
+        # Two Escapes with no pause between them, as key repeat sends them.
+        await pilot.press("escape", "escape")
+        await pilot.pause(0.3)
+        questions = [x for x in app.screen_stack if isinstance(x, Confirm)]
+        assert len(questions) == 1
+        assert app.screen is not s  # the question is on top of Settings
+        await pilot.press("y")
+        await settle(pilot, app)
+        assert not isinstance(app.screen, SettingsScreen)
+        assert not any(isinstance(x, Confirm) for x in app.screen_stack)
+    assert cfg_path.read_text() == before
+
+
 async def test_bad_values_are_not_saved(app, cfg_path, tmp_path):
     before = cfg_path.read_text()
     async with app.run_test(size=(160, 50)) as pilot:

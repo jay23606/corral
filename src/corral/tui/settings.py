@@ -744,6 +744,8 @@ class SettingsScreen(Screen[Config | None]):
         Binding("escape", "cancel", "Cancel"),
     ]
 
+    asking_discard = False  # the "Discard your changes?" question is being asked
+
     DEFAULT_CSS = """
     SettingsScreen { layout: vertical; }
     SettingsScreen #settings-title { padding: 0 1; background: $panel; width: 1fr; }
@@ -1870,8 +1872,20 @@ class SettingsScreen(Screen[Config | None]):
     @on(Button.Pressed, "#cancel")
     @work
     async def action_cancel(self) -> None:
-        if self.dirty() and not await self.app.push_screen_wait(
-            Confirm("Discard your changes?", "The settings file is left as it was.")
-        ):
+        # One question at a time: a second Escape pressed before the first
+        # question is on screen (push_screen_wait yields before pushing) must
+        # not ask again, or answering one would leave the other open.
+        if self.asking_discard:
             return
-        self.dismiss(None)
+        if not self.dirty():
+            self.dismiss(None)
+            return
+        self.asking_discard = True
+        try:
+            discard = await self.app.push_screen_wait(
+                Confirm("Discard your changes?", "The settings file is left as it was.")
+            )
+        finally:
+            self.asking_discard = False
+        if discard:
+            self.dismiss(None)
