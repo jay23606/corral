@@ -326,6 +326,21 @@ async def test_enter_closes_an_empty_filter(herdr, cfg):
         assert not box.display
 
 
+async def test_typing_right_after_slash_fills_the_filter(herdr, cfg):
+    # One press call: the letters are queued right behind `/` (#250). Each one
+    # must reach the filter, not the list ("g" rescans, "a" opens the picker).
+    app = CorralApp(cfg, herdr)
+    async with app.run_test(size=(150, 40)) as pilot:
+        await settle(pilot, app)
+        box = app.query_one("#filter", Input)
+        await pilot.press("slash", *"game")
+        await wait_for(pilot, lambda: box.value == "game")
+        await settle(pilot, app)
+        assert app.focused is box
+        assert app.screen is app.screen_stack[0]
+        assert rows(app) == ["Archive", "Archive/2024", "Archive/2024/game-jam"]
+
+
 async def test_workers_outliving_the_widgets_do_not_crash(herdr, cfg):
     """A refresh or details worker that runs while the app tears down its
     widgets (quit mid-refresh) must return quietly, not raise NoMatches."""

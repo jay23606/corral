@@ -225,8 +225,14 @@ class CorralApp(App):
         ),
         Binding("K,shift+up", "move_favorite(-1)", "Move up", tooltip="Move a favorite up"),
         Binding("J,shift+down", "move_favorite(1)", "Move down", tooltip="Move a favorite down"),
+        # priority: handled before the keys after it are passed to the list, so
+        # what is typed right after `/` lands in the filter (check_action).
         Binding(
-            "slash", "filter", "Filter", tooltip="Filter the list by path; enter or ↓ goes to it"
+            "slash",
+            "filter",
+            "Filter",
+            tooltip="Filter the list by path; enter or ↓ goes to it",
+            priority=True,
         ),
         Binding("g", "rescan", "Refresh", tooltip="Refresh the projects and their workspaces"),
         Binding(
@@ -356,6 +362,8 @@ class CorralApp(App):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         # False: disabled. What the keys bar shows is useful_actions' business.
         if action in self.MAIN_SCREEN_ACTIONS and len(self.screen_stack) > 1:
+            return False
+        if action == "filter" and self.typing():  # a `/` in the filter is typed text
             return False
         if action == "command_palette" and self.standstill:  # it can quit
             return False
@@ -1082,7 +1090,9 @@ class CorralApp(App):
         box = self.query_one("#filter", Input)
         box.add_class("visible")
         self.refresh_bindings()
-        box.focus()
+        # Now, not via box.focus(), which Textual does a little later: keys already
+        # queued behind `/` would still reach the list (#250).
+        self.screen.set_focus(box)
 
     @on(Input.Changed, "#filter")
     def filter_changed(self, event: Input.Changed) -> None:
